@@ -143,15 +143,21 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <Card className="mx-auto max-w-md w-full shadow-xl">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4 relative overflow-hidden">
+      {/* Background decoration */}
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob"></div>
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-200 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-2000"></div>
+        <div className="absolute top-40 left-40 w-80 h-80 bg-indigo-200 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-4000"></div>
+      </div>
+      <Card className="mx-auto max-w-md w-full shadow-2xl border-0 bg-white/80 backdrop-blur-sm relative z-10">
         <CardHeader className="text-center space-y-4">
           <div className="flex justify-center mb-4">
-            <div className="p-3 bg-primary/10 rounded-full">
-              <BookOpen className="h-8 w-8 text-primary" />
+            <div className="p-3 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full">
+              <BookOpen className="h-8 w-8 text-white" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold">
+          <CardTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
             {step === "email" ? "รีเซ็ตรหัสผ่าน" : "ตั้งรหัสผ่านใหม่"}
           </CardTitle>
           <CardDescription className="text-gray-600">
@@ -188,7 +194,7 @@ export default function ResetPasswordPage() {
               {/* Submit Button */}
               <Button 
                 type="submit" 
-                className="w-full bg-primary hover:bg-primary/90 transition-colors" 
+                className="w-full h-12 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold text-base rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[1.02]" 
                 disabled={loading}
               >
                 {loading ? (
@@ -278,7 +284,7 @@ export default function ResetPasswordPage() {
               {/* Submit Button */}
               <Button 
                 type="submit" 
-                className="w-full bg-primary hover:bg-primary/90 transition-colors" 
+                className="w-full h-12 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold text-base rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[1.02]" 
                 disabled={loading}
               >
                 {loading ? (
@@ -297,7 +303,7 @@ export default function ResetPasswordPage() {
           <div className="mt-6 text-center">
             <Link 
               href="/login" 
-              className="text-sm text-gray-600 hover:text-gray-800 flex items-center justify-center gap-1"
+              className="text-sm text-blue-600 hover:text-blue-700 font-semibold underline decoration-2 underline-offset-2 flex items-center justify-center gap-1 transition-colors duration-200"
             >
               <ArrowLeft className="h-4 w-4" />
               กลับไปหน้าเข้าสู่ระบบ
@@ -305,6 +311,31 @@ export default function ResetPasswordPage() {
           </div>
         </CardContent>
       </Card>
+      <style jsx>{`
+        @keyframes blob {
+          0% {
+            transform: translate(0px, 0px) scale(1);
+          }
+          33% {
+            transform: translate(30px, -50px) scale(1.1);
+          }
+          66% {
+            transform: translate(-20px, 20px) scale(0.9);
+          }
+          100% {
+            transform: translate(0px, 0px) scale(1);
+          }
+        }
+        .animate-blob {
+          animation: blob 7s infinite;
+        }
+        .animation-delay-2000 {
+          animation-delay: 2s;
+        }
+        .animation-delay-4000 {
+          animation-delay: 4s;
+        }
+      `}</style>
     </div>
   )
 } 

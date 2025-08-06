@@ -22,8 +22,12 @@ interface Book {
   author: string
   description: string
   image_url: string
-  available: boolean
   categories: { name: string } | null
+  rentals: { user_id: string; status: string }[]
+}
+
+interface Rental {
+  user_id: string
 }
 
 export default function BookDetailPage() {
@@ -32,78 +36,93 @@ export default function BookDetailPage() {
   const { user } = useAuth()
   const { toast } = useToast()
   const [book, setBook] = useState<Book | null>(null)
+  const [rental, setRental] = useState<Rental | null>(null)
+  const [isRented, setIsRented] = useState(false)
   const [loading, setLoading] = useState(true)
   const [renting, setRenting] = useState(false)
   const [rentDate, setRentDate] = useState<Date>(new Date())
   const [returnDate, setReturnDate] = useState<Date>(addDays(new Date(), 7))
 
-  useEffect(() => {
-    if (params.id) {
-      fetchBook()
-    }
-  }, [params.id])
-
-  const fetchBook = async () => {
+  const fetchBookData = async () => {
+    if (!params.id) return
+    setLoading(true)
     try {
-      const { data, error } = await supabase
+      // Fetch book details and active rental status in one go
+      const { data: bookData, error: bookError } = await supabase
         .from("books")
         .select(`
           *,
-          categories (name)
+          categories (name),
+          rentals ( user_id, status )
         `)
         .eq("id", params.id)
         .single()
 
-      if (error) throw error
-      setBook(data)
+      if (bookError) throw bookError
+
+      // Determine if the book is rented and who rented it
+      const activeRental = bookData.rentals.find((r: { status: string }) => r.status !== 'returned')
+      const is_rented = !!activeRental
+
+      setBook(bookData)
+      setIsRented(is_rented)
+
+      // Set rental info if an active rental exists
+      if (activeRental) {
+        setRental({ user_id: activeRental.user_id })
+      } else {
+        setRental(null)
+      }
     } catch (error) {
-      console.error("Error fetching book:", error)
+      console.error("Error fetching book data:", error)
       toast({
         title: "เกิดข้อผิดพลาด",
         description: "ไม่สามารถโหลดข้อมูลหนังสือได้",
         variant: "destructive",
       })
+      setBook(null)
     } finally {
       setLoading(false)
     }
   }
 
+  useEffect(() => {
+    fetchBookData()
+  }, [params.id])
+
   const handleRent = async () => {
-    if (!user) {
+    if (!user || !book) {
       router.push("/login")
       return
     }
 
-    if (!book) return
-
     setRenting(true)
     try {
-      // Create rental record
       const { error: rentalError } = await supabase.from("rentals").insert({
         user_id: user.id,
         book_id: book.id,
         rent_date: format(rentDate, "yyyy-MM-dd"),
-        return_date: format(returnDate, "yyyy-MM-dd"),
+        due_date: format(returnDate, "yyyy-MM-dd"),
+        status: 'borrowed'
       })
 
       if (rentalError) throw rentalError
-
-      // Update book availability
-      const { error: updateError } = await supabase.from("books").update({ available: false }).eq("id", book.id)
-
-      if (updateError) throw updateError
 
       toast({
         title: "เช่าหนังสือสำเร็จ",
         description: `คุณได้เช่าหนังสือ "${book.title}" เรียบร้อยแล้ว`,
       })
 
-      router.push("/my-rentals")
+      // Refresh data to show updated status
+      await fetchBookData()
+      // Optional: redirect after a delay or let user stay on page
+      // setTimeout(() => router.push("/my-rentals"), 2000)
+
     } catch (error) {
       console.error("Error renting book:", error)
       toast({
-        title: "เกิดข้อผิดพลาด",
-        description: "ไม่สามารถเช่าหนังสือได้ กรุณาลองใหม่อีกครั้ง",
+        title: "เกิดข้อผิดพลาดในการเช่า",
+        description: "หนังสือเล่มนี้อาจถูกเช่าไปแล้ว โปรดลองรีเฟรชหน้า",
         variant: "destructive",
       })
     } finally {
@@ -145,22 +164,19 @@ export default function BookDetailPage() {
     )
   }
 
+  const isRentedByCurrentUser = user && rental?.user_id === user.id;
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex items-center gap-4">
-        <Link href="/books">
-          <Button variant="outline" size="sm">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            กลับ
-          </Button>
-        </Link>
+        <Button variant="outline" size="sm" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          กลับ
+        </Button>
         <h1 className="text-2xl font-bold">รายละเอียดหนังสือ</h1>
       </div>
 
-      {/* Book Details */}
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Book Image */}
         <div className="aspect-[3/4] relative rounded-lg overflow-hidden">
           <Image
             src={book.image_url || "/placeholder.svg?height=600&width=450&query=book cover"}
@@ -170,12 +186,13 @@ export default function BookDetailPage() {
           />
         </div>
 
-        {/* Book Info */}
         <div className="space-y-6">
           <div>
             <div className="flex items-start justify-between mb-2">
               <h2 className="text-3xl font-bold">{book.title}</h2>
-              <Badge variant={book.available ? "default" : "secondary"}>{book.available ? "พร้อมเช่า" : "ไม่ว่าง"}</Badge>
+              <Badge variant={isRented ? "destructive" : "default"}>
+                {isRented ? "ไม่ว่าง" : "พร้อมเช่า"}
+              </Badge>
             </div>
             <p className="text-xl text-muted-foreground mb-4">โดย {book.author}</p>
             {book.categories && <Badge variant="outline">{book.categories.name}</Badge>}
@@ -186,7 +203,18 @@ export default function BookDetailPage() {
             <p className="text-muted-foreground leading-relaxed">{book.description || "ไม่มีเรื่องย่อ"}</p>
           </div>
 
-          {book.available && user && (
+          {!user && (
+             <Card>
+              <CardContent className="pt-6 text-center">
+                <p className="mb-4">กรุณาเข้าสู่ระบบเพื่อเช่าหนังสือ</p>
+                <Link href="/login">
+                  <Button>เข้าสู่ระบบ</Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+
+          {user && !isRented && (
             <Card>
               <CardHeader>
                 <CardTitle>เช่าหนังสือ</CardTitle>
@@ -241,27 +269,27 @@ export default function BookDetailPage() {
                   </div>
                 </div>
                 <Button className="w-full" onClick={handleRent} disabled={renting}>
-                  {renting ? "กำลังเช่า..." : "เช่าหนังสือ"}
+                  {renting ? "กำลังดำเนินการ..." : "ยืนยันการเช่า"}
                 </Button>
               </CardContent>
             </Card>
           )}
 
-          {!book.available && (
+          {isRented && (
             <Card>
               <CardContent className="pt-6">
-                <p className="text-center text-muted-foreground">หนังสือเล่มนี้ไม่ว่างในขณะนี้</p>
-              </CardContent>
-            </Card>
-          )}
-
-          {!user && (
-            <Card>
-              <CardContent className="pt-6 text-center">
-                <p className="mb-4">กรุณาเข้าสู่ระบบเพื่อเช่าหนังสือ</p>
-                <Link href="/login">
-                  <Button>เข้าสู่ระบบ</Button>
-                </Link>
+                <p className="text-center text-destructive font-semibold">
+                  {isRentedByCurrentUser
+                    ? "คุณกำลังเช่าหนังสือเล่มนี้อยู่"
+                    : "หนังสือเล่มนี้ถูกเช่าไปแล้ว"}
+                </p>
+                 {isRentedByCurrentUser && (
+                   <Link href="/my-rentals" passHref>
+                      <Button variant="secondary" className="w-full mt-4">
+                        ดูรายการเช่าของฉัน
+                      </Button>
+                   </Link>
+                 )}
               </CardContent>
             </Card>
           )}

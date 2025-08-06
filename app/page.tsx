@@ -39,10 +39,17 @@ export default function HomePage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
   const [loading, setLoading] = useState(true)
+  const [rentedBookIds, setRentedBookIds] = useState<string[]>([])
 
   useEffect(() => {
     fetchData()
   }, [])
+
+  useEffect(() => {
+    if (books.length > 0) {
+      checkRentedBooks()
+    }
+  }, [books])
 
   const fetchData = async () => {
     try {
@@ -80,6 +87,18 @@ export default function HomePage() {
       console.error("Error fetching data:", error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const checkRentedBooks = async () => {
+    // ดึง book_id ที่มี rental status != 'returned' (ไม่สน user)
+    const { data, error } = await supabase
+      .from("rentals")
+      .select("book_id, status")
+      .not("status", "eq", "returned")
+    if (!error && data) {
+      // เอาเฉพาะ book_id ที่ไม่ซ้ำกัน
+      setRentedBookIds([...new Set(data.map(r => r.book_id))])
     }
   }
 
@@ -300,21 +319,18 @@ export default function HomePage() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                   <div className="absolute top-4 right-4">
-                    <Badge 
-                      variant={book.available ? "default" : "secondary"}
-                      className={`font-semibold text-sm ${
-                        book.available 
-                          ? "bg-green-500 hover:bg-green-600 text-white" 
-                          : "bg-gray-500 text-white"
-                      }`}
+                    <Badge
+                      variant={book.available && !rentedBookIds.includes(book.id) ? "success" : "destructive"}
                     >
-                      {book.available ? "พร้อมเช่า" : "ไม่ว่าง"}
+                      {book.available && !rentedBookIds.includes(book.id) ? "พร้อมเช่า" : "ไม่ว่าง"}
                     </Badge>
                   </div>
                 </div>
                 <CardHeader className="pb-4">
                   <CardTitle className="line-clamp-2 text-xl font-bold text-gray-800 group-hover:text-blue-600 transition-colors duration-200">
-                    {book.title}
+                    <Link href={`/books/${book.id}`} className="hover:underline">
+                      {book.title}
+                    </Link>
                   </CardTitle>
                   <CardDescription className="text-gray-600 font-medium text-base">
                     โดย {book.author}
@@ -330,15 +346,15 @@ export default function HomePage() {
                     {book.description}
                   </p>
                   <Link href={`/books/${book.id}`}>
-                    <Button 
+                    <Button
                       className={`w-full font-semibold text-base py-3 transition-all duration-200 ${
-                        book.available
+                        book.available && !rentedBookIds.includes(book.id)
                           ? "bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transform hover:scale-105"
                           : "bg-gray-300 text-gray-500 cursor-not-allowed"
                       }`}
-                      disabled={!book.available}
+                      disabled={!book.available || rentedBookIds.includes(book.id)}
                     >
-                      {book.available ? "ดูรายละเอียด" : "ไม่ว่าง"}
+                      {book.available && !rentedBookIds.includes(book.id) ? "ดูรายละเอียด" : "ไม่ว่าง"}
                     </Button>
                   </Link>
                 </CardContent>

@@ -9,10 +9,12 @@ import Link from "next/link"
 import { useAuth } from "@/hooks/use-auth"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
+import { useRouter } from "next/navigation"
 
 export function Header() {
   const { user, signOut } = useAuth()
   const [isAdmin, setIsAdmin] = useState(false)
+  const router = useRouter()
 
   useEffect(() => {
     const checkAdminRole = async () => {
@@ -42,6 +44,7 @@ export function Header() {
 
   const handleSignOut = async () => {
     await signOut()
+    router.push("/")
   }
 
   return (

@@ -16,8 +16,9 @@ import Link from "next/link"
 interface Rental {
   id: string
   rent_date: string
-  return_date: string
-  returned: boolean
+  due_date: string
+  return_date: string | null
+  status: string // 'borrowed', 'returned', 'overdue'
   created_at: string
   books: {
     id: string
@@ -76,7 +77,10 @@ export default function MyRentalsPage() {
     setReturning(rentalId)
     try {
       // Update rental status
-      const { error: rentalError } = await supabase.from("rentals").update({ returned: true }).eq("id", rentalId)
+      const { error: rentalError } = await supabase.from("rentals").update({
+        status: "returned",
+        return_date: new Date().toISOString().slice(0, 10),
+      }).eq("id", rentalId)
 
       if (rentalError) throw rentalError
 
@@ -88,6 +92,7 @@ export default function MyRentalsPage() {
       toast({
         title: "คืนหนังสือสำเร็จ",
         description: "ขอบคุณที่ใช้บริการ BookRentHub",
+        variant: "success",
       })
 
       fetchRentals()
@@ -95,7 +100,7 @@ export default function MyRentalsPage() {
       console.error("Error returning book:", error)
       toast({
         title: "เกิดข้อผิดพลาด",
-        description: "ไม่สามารถคืนหนังสือได้ กรุณาลองใหม่อีกครั้ง",
+        description: typeof error?.message === "string" ? error.message : JSON.stringify(error),
         variant: "destructive",
       })
     } finally {
@@ -178,8 +183,8 @@ export default function MyRentalsPage() {
                         <h3 className="font-semibold text-lg truncate">{rental.books.title}</h3>
                         <p className="text-muted-foreground">โดย {rental.books.author}</p>
                       </div>
-                      <Badge variant={rental.returned ? "secondary" : "default"}>
-                        {rental.returned ? "คืนแล้ว" : "กำลังเช่า"}
+                      <Badge variant={rental.status === "returned" ? "secondary" : "default"}>
+                        {rental.status === "returned" ? "คืนแล้ว" : rental.status === "overdue" ? "เลยกำหนด" : "กำลังเช่า"}
                       </Badge>
                     </div>
                     <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
@@ -189,7 +194,7 @@ export default function MyRentalsPage() {
                       </div>
                       <div className="flex items-center gap-1">
                         <RotateCcw className="h-4 w-4" />
-                        <span>คืน: {format(new Date(rental.return_date), "dd MMM yyyy", { locale: th })}</span>
+                        <span>คืน: {format(new Date(rental.return_date || rental.due_date), "dd MMM yyyy", { locale: th })}</span>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -198,7 +203,7 @@ export default function MyRentalsPage() {
                           ดูรายละเอียด
                         </Button>
                       </Link>
-                      {!rental.returned && (
+                      {!rental.status.startsWith("returned") && (
                         <Button
                           size="sm"
                           onClick={() => handleReturn(rental.id, rental.books.id)}

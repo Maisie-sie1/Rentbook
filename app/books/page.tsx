@@ -32,10 +32,17 @@ export default function BooksPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
   const [loading, setLoading] = useState(true)
+  const [rentedBookIds, setRentedBookIds] = useState<string[]>([])
 
   useEffect(() => {
     fetchData()
   }, [])
+
+  useEffect(() => {
+    if (books.length > 0) {
+      checkRentedBooks()
+    }
+  }, [books])
 
   const fetchData = async () => {
     try {
@@ -56,6 +63,18 @@ export default function BooksPage() {
       console.error("Error fetching data:", error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const checkRentedBooks = async () => {
+    // ดึง book_id ที่มี rental status != 'returned' (ไม่สน user)
+    const { data, error } = await supabase
+      .from("rentals")
+      .select("book_id, status")
+      .not("status", "eq", "returned")
+    if (!error && data) {
+      // เอาเฉพาะ book_id ที่ไม่ซ้ำกัน
+      setRentedBookIds([...new Set(data.map(r => r.book_id))])
     }
   }
 
@@ -144,8 +163,8 @@ export default function BooksPage() {
                   className="object-cover"
                 />
                 <div className="absolute top-2 right-2">
-                  <Badge variant={book.available ? "default" : "secondary"}>
-                    {book.available ? "พร้อมเช่า" : "ไม่ว่าง"}
+                  <Badge variant={book.available && !rentedBookIds.includes(book.id) ? "default" : "destructive"}>
+                    {book.available && !rentedBookIds.includes(book.id) ? "พร้อมเช่า" : "ไม่ว่าง"}
                   </Badge>
                 </div>
               </div>
@@ -161,8 +180,8 @@ export default function BooksPage() {
               <CardContent>
                 <p className="text-sm text-muted-foreground line-clamp-3 mb-4">{book.description}</p>
                 <Link href={`/books/${book.id}`}>
-                  <Button className="w-full" disabled={!book.available}>
-                    {book.available ? "ดูรายละเอียด" : "ไม่ว่าง"}
+                  <Button className="w-full" disabled={!book.available || rentedBookIds.includes(book.id)}>
+                    {book.available && !rentedBookIds.includes(book.id) ? "ดูรายละเอียด" : "ไม่ว่าง"}
                   </Button>
                 </Link>
               </CardContent>
